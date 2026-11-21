@@ -112,8 +112,17 @@ def test_train_end_to_end_writes_logs(tok, tmp_path):
 
     rows = [json.loads(line) for line in (run / "metrics.jsonl").read_text().splitlines()]
     assert [r["step"] for r in rows] == [0, 1]
-    for key in ("reward/mean", "reward/zero_std_group_frac", "kl", "clip_frac", "loss", "len/mean"):
+    for key in ("reward/mean", "reward/zero_std_group_frac", "reward/format_hit_frac", "kl", "clip_frac", "loss", "len/mean"):
         assert key in rows[0], f"missing metric {key}"
     assert rows[0]["kl"] == pytest.approx(0.0, abs=1e-6)   # policy == ref before any update
     assert all(r["clip_frac"] == 0.0 for r in rows)        # mu = 1: ratio is exactly 1
     assert not ref.training and not any(p.requires_grad for p in ref.parameters())
+
+    # final step always checkpoints; weights reload with from_pretrained, trainer state has the optimizer
+    from transformers import AutoModelForCausalLM
+
+    ckpt = run / "checkpoints" / "step_000002"
+    assert (ckpt / "trainer_state.pt").exists()
+    reloaded = AutoModelForCausalLM.from_pretrained(ckpt)
+    assert torch.equal(reloaded.lm_head.weight, policy.lm_head.weight)
+    assert "optimizer" in torch.load(ckpt / "trainer_state.pt", weights_only=False)

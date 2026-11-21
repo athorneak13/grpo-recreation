@@ -24,7 +24,11 @@ def setup_memory(model, gradient_checkpointing: bool = True) -> None:
     torch.backends.cuda.matmul.allow_tf32 = True
     torch.backends.cudnn.allow_tf32 = True
     if gradient_checkpointing:
-        model.gradient_checkpointing_enable(gradient_checkpointing_kwargs={"use_reentrant": False})
+        # transformers >= 5 renamed gradient_checkpointing_enable -> activation_checkpointing_enable
+        if hasattr(model, "activation_checkpointing_enable"):
+            model.activation_checkpointing_enable(activation_checkpointing_kwargs={"use_reentrant": False})
+        else:
+            model.gradient_checkpointing_enable(gradient_checkpointing_kwargs={"use_reentrant": False})
         model.config.use_cache = False  # generate() passes use_cache=True explicitly
 
 
@@ -54,7 +58,8 @@ class Logger:
         if use_wandb:
             import wandb
 
-            self._wandb = wandb.init(project=project, config=config, dir=str(self.run_dir))
+            # run name = run_dir's folder name, so W&B runs match runs/<name>/ on disk
+            self._wandb = wandb.init(project=project, name=self.run_dir.name, config=config, dir=str(self.run_dir))
 
     def log(self, metrics: dict, step: int) -> None:
         row = {"step": step, "time_s": round(time.time() - self._t0, 1)}
@@ -63,6 +68,12 @@ class Logger:
             f.write(json.dumps(row) + "\n")
         if self._wandb is not None:
             self._wandb.log(row, step=step)
+
+    def finish(self) -> None:
+        """Close the W&B run (no-op without W&B). Call once after the training loop."""
+        if self._wandb is not None:
+            self._wandb.finish()
+            self._wandb = None
 
     def log_samples(self, step: int, questions: list[str], completions: list[str], rewards: list[float], n: int = 4) -> None:
         with (self.run_dir / "samples.jsonl").open("a") as f:
