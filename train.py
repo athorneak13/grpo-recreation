@@ -8,7 +8,7 @@ from rollout import generate_rollouts
 from reward import rewards, extract_answer
 from logprobs import get_per_token_logprobs
 from dataclasses import dataclass, asdict
-from utils import rollout_metrics, Logger, setup_memory, save_checkpoint
+from utils import rollout_metrics, Logger, setup_memory, save_checkpoint, set_seed
 
 
 
@@ -106,7 +106,7 @@ def train_step(policy, ref_model, optimizer, tokenizer, batch, cfg: TrainConfig)
 
 
 def train(cfg: TrainConfig, policy=None, ref_model=None, tokenizer=None, examples=None) -> None:
-
+    set_seed(cfg.seed)
     if tokenizer is None:
         tokenizer = AutoTokenizer.from_pretrained(cfg.model_name)
     if policy is None:
