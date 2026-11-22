@@ -10,6 +10,8 @@ import argparse
 import json
 import math
 import random
+import sys
+import time
 from collections import Counter
 
 import torch
@@ -60,10 +62,13 @@ def maj_at_k(answers: list[str | None], ground_truth: str, k: int, n_resamples: 
 # ---------------------------------------------------------------- model-driven eval
 
 def _sample_answers(model, tokenizer, examples: list[Example], n: int, temperature: float, do_sample: bool,
-                    max_new_tokens: int, batch_questions: int) -> tuple[list[list[str | None]], list[list[str]], list[list[bool]]]:
+                    max_new_tokens: int, batch_questions: int, label: str = "") -> tuple[list[list[str | None]], list[list[str]], list[list[bool]]]:
     """Returns per-question lists of extracted answers, raw texts, and truncated flags."""
     answers, texts, truncs = [], [], []
+    t0 = time.time()
     for s in range(0, len(examples), batch_questions):
+        if label:
+            print(f"[{label}] {s}/{len(examples)} questions, {time.time() - t0:.0f}s", file=sys.stderr, flush=True)
         chunk = examples[s : s + batch_questions]
         prompts = [build_prompt(tokenizer, ex.question) for ex in chunk]
         ro = generate_rollouts(model, tokenizer, prompts, group_size=n, max_new_tokens=max_new_tokens,
@@ -76,10 +81,16 @@ def _sample_answers(model, tokenizer, examples: list[Example], n: int, temperatu
     return answers, texts, truncs
 
 
-def greedy_accuracy(model, tokenizer, examples: list[Example], max_new_tokens: int = 512, batch_questions: int = 64) -> dict:
-    answers, _, truncs = _sample_answers(model, tokenizer, examples, n=1, temperature=1.0, do_sample=False,
-                                         max_new_tokens=max_new_tokens, batch_questions=batch_questions)
+def greedy_accuracy(model, tokenizer, examples: list[Example], max_new_tokens: int = 512, batch_questions: int = 64,
+                    per_question: dict[int, dict] | None = None) -> dict:
+    """Greedy accuracy. If `per_question` is given, fills per_question[ex.idx] with this question's greedy result."""
+    answers, texts, truncs = _sample_answers(model, tokenizer, examples, n=1, temperature=1.0, do_sample=False,
+                                             max_new_tokens=max_new_tokens, batch_questions=batch_questions, label="greedy")
     correct = [a[0] == ex.answer for a, ex in zip(answers, examples)]
+    if per_question is not None:
+        for ex, a, t, tr, c in zip(examples, answers, texts, truncs, correct):
+            row = per_question.setdefault(ex.idx, {"idx": ex.idx, "question": ex.question, "answer": ex.answer})
+            row.update(greedy_pred=a[0], greedy_correct=c, greedy_truncated=tr[0], greedy_text=t[0])
     return {
         "eval/greedy_acc": sum(correct) / len(examples),
         "eval/greedy_format_hit": sum(a[0] is not None for a in answers) / len(examples),
@@ -88,10 +99,16 @@ def greedy_accuracy(model, tokenizer, examples: list[Example], max_new_tokens: i
 
 
 def sampled_metrics(model, tokenizer, examples: list[Example], ks: list[int], temperature: float = 0.7,
-                    max_new_tokens: int = 512, batch_questions: int = 16, seed: int = 0) -> dict:
+                    max_new_tokens: int = 512, batch_questions: int = 16, seed: int = 0,
+                    per_question: dict[int, dict] | None = None) -> dict:
+    """Pass@K / Maj@K from n = max(ks) samples. If `per_question` is given, stores each question's sampled answers."""
     n = max(ks)
     answers, _, _ = _sample_answers(model, tokenizer, examples, n=n, temperature=temperature, do_sample=True,
-                                    max_new_tokens=max_new_tokens, batch_questions=batch_questions)
+                                    max_new_tokens=max_new_tokens, batch_questions=batch_questions, label=f"sampled n={n}")
+    if per_question is not None:
+        for ex, ans in zip(examples, answers):
+            row = per_question.setdefault(ex.idx, {"idx": ex.idx, "question": ex.question, "answer": ex.answer})
+            row.update(sample_preds=ans, n_samples=n, n_correct=sum(a == ex.answer for a in ans))
     out = {}
     for k in ks:
         p = [pass_at_k(n, sum(a == ex.answer for a in ans), k) for ans, ex in zip(answers, examples)]
@@ -139,25 +156,47 @@ def main():
     ap.add_argument("--temperature", type=float, default=0.7, help="sampling temp for Pass@K / Maj@K")
     ap.add_argument("--max-new-tokens", type=int, default=512)
     ap.add_argument("--no-sampled", action="store_true", help="eval mode: greedy only")
-    ap.add_argument("--out", default=None, help="write results JSON here")
+    ap.add_argument("--out", default=None, help="write results JSON here (+ <out>.per_question.jsonl in eval mode)")
+    ap.add_argument("--seed", type=int, default=0, help="seeds sampling, so sampled evals are reproducible")
     args = ap.parse_args()
 
+    from utils import set_seed
+
+    set_seed(args.seed)
     model, tok = _load(args.model)
-    results = {"model": args.model}
+    results = {"model": args.model, "seed": args.seed, "temperature": args.temperature}
+    per_question: dict[int, dict] = {}
     test = load_gsm8k("test", limit=args.n_test)
     if args.mode == "baseline":
         train = load_gsm8k("train", limit=args.n_train)
         results.update(baseline_check(model, tok, train, group_size=args.G, max_new_tokens=args.max_new_tokens))
         results.update(greedy_accuracy(model, tok, test, max_new_tokens=args.max_new_tokens))
     else:
-        results.update(greedy_accuracy(model, tok, test, max_new_tokens=args.max_new_tokens))
+        results.update(greedy_accuracy(model, tok, test, max_new_tokens=args.max_new_tokens, per_question=per_question))
         if not args.no_sampled:
             results.update(sampled_metrics(model, tok, test, args.ks, temperature=args.temperature,
-                                           max_new_tokens=args.max_new_tokens))
+                                           max_new_tokens=args.max_new_tokens, seed=args.seed, per_question=per_question))
     print(json.dumps(results, indent=2))
     if args.out:
         with open(args.out, "w") as f:
             json.dump(results, f, indent=2)
+        if per_question:
+            write_per_question(per_question_path(args.out), per_question)
+
+
+def per_question_path(out: str) -> str:
+    return out[: -len(".json")] + ".per_question.jsonl" if out.endswith(".json") else out + ".per_question.jsonl"
+
+
+def write_per_question(path: str, per_question: dict[int, dict]) -> None:
+    with open(path, "w") as f:
+        for idx in sorted(per_question):
+            f.write(json.dumps(per_question[idx]) + "\n")
+
+
+def read_per_question(path: str) -> dict[int, dict]:
+    with open(path) as f:
+        return {row["idx"]: row for row in map(json.loads, f)}
 
 
 if __name__ == "__main__":
