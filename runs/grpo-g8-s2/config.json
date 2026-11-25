@@ -1,0 +1,17 @@
+{
+  "model_name": "Qwen/Qwen2.5-1.5B-Instruct",
+  "questions_per_step": 32,
+  "G": 8,
+  "mu": 1,
+  "beta": 0.04,
+  "epsilon": 0.2,
+  "lr": 1e-06,
+  "max_new_tokens": 512,
+  "temperature": 1.0,
+  "micro_batch_size": 8,
+  "num_steps": 200,
+  "seed": 2,
+  "run_dir": "runs/grpo-g8-s2",
+  "save_every": 200,
+  "use_wandb": true
+}

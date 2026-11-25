@@ -1,0 +1,16 @@
+{
+  "model": "runs/grpo-g8-s2/checkpoints/step_000200",
+  "seed": 0,
+  "temperature": 0.7,
+  "eval/greedy_acc": 0.7611827141774071,
+  "eval/greedy_format_hit": 0.9757391963608795,
+  "eval/greedy_truncated": 0.025018953752843062,
+  "eval/pass@1": 0.7355951478392722,
+  "eval/maj@1": 0.7366376042456406,
+  "eval/pass@4": 0.8886698214598139,
+  "eval/maj@4": 0.797976686884003,
+  "eval/pass@8": 0.9283740772747596,
+  "eval/maj@8": 0.8298189916603488,
+  "eval/pass@16": 0.9552691432903715,
+  "eval/maj@16": 0.849128127369219
+}

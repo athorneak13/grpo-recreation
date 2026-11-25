@@ -1,0 +1,31 @@
+
+runs/eval/grpo-s0.json  vs  runs/eval/base.json   (1319 questions)
+  greedy    73.3 ->  76.0  (+2.7)   fixed  95  broken  60   McNemar p = 0.00613
+  maj@16    84.5 ->  84.4  (-0.2)   fixed  44  broken  46   McNemar p = 0.916
+  pass@16   95.7 ->  94.6  (-1.1)   fixed  14  broken  28   McNemar p = 0.0436
+  pass@1    69.7 ->  73.5  (+3.8)   95% CI [+3.1, +4.5]
+
+runs/eval/grpo-s1.json  vs  runs/eval/base.json   (1319 questions)
+  greedy    73.3 ->  74.7  (+1.4)   fixed  87  broken  69   McNemar p = 0.173
+  maj@16    84.5 ->  84.5  (-0.1)   fixed  39  broken  40   McNemar p = 1
+  pass@16   95.7 ->  95.5  (-0.2)   fixed  22  broken  25   McNemar p = 0.771
+  pass@1    69.7 ->  73.9  (+4.1)   95% CI [+3.5, +4.8]
+
+runs/eval/grpo-s2.json  vs  runs/eval/base.json   (1319 questions)
+  greedy    73.3 ->  76.1  (+2.8)   fixed  91  broken  54   McNemar p = 0.00267
+  maj@16    84.5 ->  85.1  (+0.5)   fixed  45  broken  38   McNemar p = 0.51
+  pass@16   95.7 ->  95.5  (-0.2)   fixed  20  broken  22   McNemar p = 0.878
+  pass@1    69.7 ->  73.6  (+3.8)   95% CI [+3.1, +4.5]
+
+across 3 runs (mean +- std)
+  eval/greedy_acc         75.6 +- 0.8   runs:  76.0,  74.7,  76.1
+  eval/greedy_format_hit  97.7 +- 0.1   runs:  97.7,  97.7,  97.6
+  eval/greedy_truncated    2.4 +- 0.1   runs:   2.3,   2.4,   2.5
+  eval/pass@1             73.6 +- 0.2   runs:  73.5,  73.9,  73.6
+  eval/maj@1              73.7 +- 0.2   runs:  73.5,  74.0,  73.7
+  eval/pass@4             88.8 +- 0.1   runs:  88.8,  88.9,  88.9
+  eval/maj@4              80.0 +- 0.2   runs:  80.0,  80.2,  79.8
+  eval/pass@8             92.7 +- 0.2   runs:  92.5,  92.8,  92.8
+  eval/maj@8              83.1 +- 0.1   runs:  83.1,  83.1,  83.0
+  eval/pass@16            95.2 +- 0.5   runs:  94.6,  95.5,  95.5
+  eval/maj@16             84.6 +- 0.2   runs:  84.5,  84.5,  84.9

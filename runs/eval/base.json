@@ -1,0 +1,16 @@
+{
+  "model": "Qwen/Qwen2.5-1.5B-Instruct",
+  "seed": 0,
+  "temperature": 0.7,
+  "eval/greedy_acc": 0.733131159969674,
+  "eval/greedy_format_hit": 0.9689158453373768,
+  "eval/greedy_truncated": 0.02880970432145565,
+  "eval/pass@1": 0.697450720242608,
+  "eval/maj@1": 0.6977587187263078,
+  "eval/pass@4": 0.8795936815269644,
+  "eval/maj@4": 0.7857515163002274,
+  "eval/pass@8": 0.9250284969011277,
+  "eval/maj@8": 0.8219294920394238,
+  "eval/pass@16": 0.9567854435178166,
+  "eval/maj@16": 0.8468536770280516
+}
